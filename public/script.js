@@ -13,12 +13,35 @@ const openLoginBtn = document.getElementById('openLoginModal');
 const logoutBtn = document.getElementById('logoutBtn');
 const loggedUserLabel = document.getElementById('loggedUserLabel');
 const themeToggleBtn = document.getElementById('themeToggleBtn');
+const mobileMenuToggle = document.getElementById('mobileMenuToggle');
+const navMenu = document.getElementById('navMenu');
 
 let featuredVideoId = null;
 
 // ============================================================================
-// 0. MODO ESCURO (DARK MODE) COM SALVAMENTO NO NAVEGADOR
+// 0. MENU MOBILE RETRÁTIL E MODO ESCURO (DARK MODE)
 // ============================================================================
+function fecharMenuMobile() {
+  if (!navMenu || !mobileMenuToggle) return;
+  navMenu.classList.remove('open');
+  mobileMenuToggle.textContent = '☰';
+  mobileMenuToggle.setAttribute('aria-expanded', 'false');
+}
+
+if (mobileMenuToggle && navMenu) {
+  mobileMenuToggle.addEventListener('click', () => {
+    const aberto = navMenu.classList.toggle('open');
+    mobileMenuToggle.textContent = aberto ? '✕' : '☰';
+    mobileMenuToggle.setAttribute('aria-expanded', String(aberto));
+  });
+
+  navMenu.querySelectorAll('a, button').forEach(el => {
+    if (el.id !== 'themeToggleBtn') {
+      el.addEventListener('click', fecharMenuMobile);
+    }
+  });
+}
+
 function aplicarTema(tema) {
   if (tema === 'dark') {
     body.classList.add('dark-mode');
