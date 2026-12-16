@@ -63,41 +63,6 @@ themeToggleBtn.addEventListener('click', () => {
   aplicarTema(proximoTema);
 });
 
-// ============================================================================
-// MÁSCARAS DE ENTRADA NO CADASTRO (CPF E TELEFONE/WHATSAPP)
-// ============================================================================
-function mascaraCPF(valor) {
-  return valor
-    .replace(/\D/g, '')
-    .slice(0, 11)
-    .replace(/(\d{3})(\d)/, '$1.$2')
-    .replace(/(\d{3})(\d)/, '$1.$2')
-    .replace(/(\d{3})(\d{1,2})$/, '$1-$2');
-}
-
-function mascaraTelefone(valor) {
-  const nums = valor.replace(/\D/g, '').slice(0, 11);
-  if (nums.length <= 10) {
-    return nums
-      .replace(/(\d{2})(\d)/, '($1) $2')
-      .replace(/(\d{4})(\d)/, '$1-$2');
-  }
-  return nums
-    .replace(/(\d{2})(\d)/, '($1) $2')
-    .replace(/(\d{5})(\d)/, '$1-$2');
-}
-
-const regCpfInput = document.getElementById('regCpf');
-const regPhoneInput = document.getElementById('regPhone');
-
-regCpfInput.addEventListener('input', (e) => {
-  e.target.value = mascaraCPF(e.target.value);
-});
-
-regPhoneInput.addEventListener('input', (e) => {
-  e.target.value = mascaraTelefone(e.target.value);
-});
-
 function getToken() {
   return localStorage.getItem('petSaudeToken');
 }
@@ -322,8 +287,6 @@ registerForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const nome = document.getElementById('regName').value.trim();
   const email = document.getElementById('regEmail').value.trim();
-  const cpf = document.getElementById('regCpf').value.trim();
-  const telefone = document.getElementById('regPhone').value.trim();
   const senha = document.getElementById('regPassword').value;
   const feedbackErr = document.getElementById('registerFeedback');
   const feedbackOk = document.getElementById('registerSuccess');
@@ -335,7 +298,7 @@ registerForm.addEventListener('submit', async (e) => {
     const res = await fetch(`${API_URL}/api/solicitar-acesso`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nome, email, cpf, telefone, senha })
+      body: JSON.stringify({ nome, email, senha })
     });
 
     const data = await res.json();
@@ -408,16 +371,13 @@ async function carregarEquipe() {
     usuarios.forEach(u => {
       const isPendente = u.status === 'pendente';
       const isSelf = currentUser && currentUser.id === u.id;
-      const detalhesContato = [u.email, u.cpf ? `CPF: ${u.cpf}` : '', u.telefone ? `WhatsApp: ${u.telefone}` : '']
-        .filter(Boolean)
-        .join(' • ');
 
       const row = document.createElement('div');
       row.className = `team-member-row ${isPendente ? 'pending-row' : ''}`;
       row.innerHTML = `
         <div class="member-info">
           <strong>${u.nome} ${isSelf ? '(Você)' : ''}</strong>
-          <span>${detalhesContato}</span>
+          <span>${u.email}</span>
           <small class="status-pill ${isPendente ? 'status-pending' : 'status-approved'}">
             ${isPendente ? '⏳ Aguardando Aprovação' : '✅ Membro Ativo'}
           </small>
