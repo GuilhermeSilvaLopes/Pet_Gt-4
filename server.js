@@ -47,7 +47,7 @@ async function garantirColuna(tabela, definicao) {
   try {
     await db.execute(`ALTER TABLE ${tabela} ADD COLUMN ${definicao}`);
   } catch (err) {
-    // Ignora se a coluna já existir no Turso
+    // Coluna já existe no banco
   }
 }
 
@@ -105,6 +105,40 @@ async function inicializarBanco() {
       args: [ADMIN_PRINCIPAL.nome, 'admin', 'aprovado', ADMIN_PRINCIPAL.email]
     });
   }
+}
+
+// ============================================================================
+// 4. ENVIO DE E-MAIL VIA API DA BREVO
+// ============================================================================
+async function enviarEmailBrevo({ paraEmail, paraNome, codigo }) {
+  if (!process.env.BREVO_API_KEY || !process.env.BREVO_SENDER_EMAIL) {
+    return { enviado: false, motivo: 'Variáveis da Brevo não configuradas.' };
+  }
+
+  const resposta = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      accept: 'application/json',
+      'api-key': process.env.BREVO_API_KEY.trim(),
+      'content-type': 'application/json'
+    },
+    body: JSON.stringify({
+      sender: {
+        name: (process.env.BREVO_SENDER_NAME || 'PET-Saúde Digital').trim(),
+        email: process.env.BREVO_SENDER_EMAIL.trim()
+      },
+      to: [{ email: paraEmail, name: paraNome || paraEmail }],
+      subject: 'Código de recuperação de senha — PET-Saúde Digital',
+      htmlContent: `<p>Olá, <strong>${paraNome || 'membro'}</strong>.</p><p>Seu código de recuperação de senha é: <strong>${codigo}</strong></p><p>Este código expira em 15 minutos.</p>`
+    })
+  });
+
+  if (!resposta.ok) {
+    const erroTexto = await resposta.text();
+    throw new Error(`Brevo ${resposta.status}: ${erroTexto}`);
+  }
+
+  return { enviado: true };
 }
 
 const upload = multer({
@@ -165,7 +199,6 @@ app.post('/api/solicitar-acesso', async (req, res) => {
 
   const cpfLimpo = String(cpf).replace(/\D/g, '');
   const telLimpo = String(telefone).replace(/\D/g, '');
-
   if (cpfLimpo.length !== 11) {
     return res.status(400).json({ erro: 'Informe um CPF válido com 11 dígitos.' });
   }
@@ -226,15 +259,16 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
-// Solicitar código de recuperação de senha
 app.post('/api/esqueci-senha', async (req, res) => {
   const { email } = req.body;
   if (!email) return res.status(400).json({ erro: 'Informe o e-mail cadastrado.' });
 
+  const emailLimpo = email.trim().toLowerCase();
+
   try {
     const result = await db.execute({
       sql: 'SELECT id, nome FROM usuarios WHERE email = ?',
-      args: [email.trim().toLowerCase()]
+      args: [emailLimpo]
     });
 
     const user = result.rows[0];
@@ -243,15 +277,29 @@ app.post('/api/esqueci-senha', async (req, res) => {
     }
 
     const codigo = crypto.randomInt(100000, 999999).toString();
-    const expira = Date.now() + 15 * 60 * 1000; // Válido por 15 minutos
+    const expira = Date.now() + 15 * 60 * 1000;
 
     await db.execute({
       sql: 'UPDATE usuarios SET codigo_recuperacao = ?, expira_recuperacao = ? WHERE id = ?',
       args: [codigo, expira, Number(user.id)]
     });
 
+    let emailEnviado = false;
+    try {
+      const statusEnvio = await enviarEmailBrevo({
+        paraEmail: emailLimpo,
+        paraNome: user.nome,
+        codigo
+      });
+      emailEnviado = statusEnvio.enviado;
+    } catch (mailErr) {
+      console.error('Erro ao enviar e-mail pela Brevo:', mailErr.message);
+    }
+
     res.json({
-      mensagem: 'Código de recuperação gerado com sucesso (válido por 15 minutos).',
+      mensagem: emailEnviado
+        ? 'Código enviado para o seu e-mail (verifique também a caixa de spam, válido por 15 minutos).'
+        : 'Código gerado (válido por 15 minutos).',
       codigo_temporario: codigo
     });
   } catch (err) {
@@ -259,7 +307,6 @@ app.post('/api/esqueci-senha', async (req, res) => {
   }
 });
 
-// Redefinir senha com o código
 app.post('/api/redefinir-senha', async (req, res) => {
   const { email, codigo, novaSenha } = req.body;
   if (!email || !codigo || !novaSenha) {
