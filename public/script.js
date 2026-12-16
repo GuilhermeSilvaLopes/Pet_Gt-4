@@ -158,6 +158,8 @@ document.getElementById('openForgotPasswordBtn').addEventListener('click', () =>
   document.getElementById('recoveryError').hidden = true;
   document.getElementById('recoveryCodeNotice').hidden = true;
   document.getElementById('confirmResetForm').hidden = true;
+  document.getElementById('recoveryCodeInput').value = '';
+  document.getElementById('newRecoveryPassword').value = '';
   document.getElementById('resetConfirmError').hidden = true;
   document.getElementById('resetConfirmSuccess').hidden = true;
 
@@ -174,11 +176,15 @@ document.getElementById('openForgotPasswordBtn').addEventListener('click', () =>
 document.getElementById('requestResetForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const email = document.getElementById('recoveryEmail').value.trim();
+  const submitBtn = e.target.querySelector('button[type="submit"]');
   const errEl = document.getElementById('recoveryError');
   const noticeEl = document.getElementById('recoveryCodeNotice');
 
   errEl.hidden = true;
   noticeEl.hidden = true;
+  submitBtn.disabled = true;
+  const textoOriginal = submitBtn.textContent;
+  submitBtn.textContent = 'Enviando...';
 
   try {
     const res = await fetch(`${API_URL}/api/esqueci-senha`, {
@@ -194,13 +200,20 @@ document.getElementById('requestResetForm').addEventListener('submit', async (e)
       return;
     }
 
-    noticeEl.innerHTML = `${data.mensagem}<br><strong>Seu código: ${data.codigo_temporario}</strong>`;
+    if (data.codigo_temporario) {
+      noticeEl.innerHTML = `${data.mensagem}<br><strong>Seu código: ${data.codigo_temporario}</strong>`;
+    } else {
+      noticeEl.textContent = data.mensagem;
+    }
     noticeEl.hidden = false;
-    document.getElementById('recoveryCodeInput').value = data.codigo_temporario;
+    document.getElementById('recoveryCodeInput').value = '';
     document.getElementById('confirmResetForm').hidden = false;
   } catch {
     errEl.textContent = 'Erro de conexão com o servidor.';
     errEl.hidden = false;
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = textoOriginal;
   }
 });
 

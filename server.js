@@ -57,8 +57,6 @@ async function inicializarBanco() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       nome TEXT NOT NULL,
       email TEXT NOT NULL UNIQUE,
-      cpf TEXT,
-      telefone TEXT,
       senha_hash TEXT NOT NULL,
       nivel TEXT DEFAULT 'editor',
       status TEXT DEFAULT 'pendente',
@@ -68,8 +66,6 @@ async function inicializarBanco() {
     )
   `);
 
-  await garantirColuna('usuarios', 'cpf TEXT');
-  await garantirColuna('usuarios', 'telefone TEXT');
   await garantirColuna('usuarios', 'codigo_recuperacao TEXT');
   await garantirColuna('usuarios', 'expira_recuperacao INTEGER');
 
@@ -115,6 +111,72 @@ async function enviarEmailBrevo({ paraEmail, paraNome, codigo }) {
     return { enviado: false, motivo: 'Variáveis da Brevo não configuradas.' };
   }
 
+  const codigoEspacado = codigo.split('').join(' ');
+  const nomeSeguro = (paraNome || 'membro').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  const htmlEmail = `
+    <!DOCTYPE html>
+    <html lang="pt-BR">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    </head>
+    <body style="margin: 0; padding: 24px 12px; background-color: #eef3f8; font-family: 'Segoe UI', Roboto, Arial, sans-serif; color: #1e293b;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+        <tr>
+          <td align="center">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 520px; background-color: #ffffff; border: 1px solid #d9e2ec; border-radius: 10px; overflow: hidden; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);">
+              <tr>
+                <td style="background-color: #0b2545; padding: 26px 24px; text-align: center; border-bottom: 4px solid #f97316;">
+                  <div style="font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #fb923c; margin-bottom: 6px;">
+                    INFORMAÇÃO E SAÚDE DIGITAL
+                  </div>
+                  <div style="font-size: 24px; font-weight: 800; color: #ffffff; letter-spacing: 0.4px;">
+                    PET-Saúde Digital
+                  </div>
+                  <div style="font-size: 13px; color: #cbd5e1; margin-top: 6px;">
+                    Recuperação de Acesso ao Painel
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding: 28px 28px 24px 28px; font-size: 15px; line-height: 1.6; color: #334155;">
+                  <p style="margin: 0 0 14px 0; color: #0f172a;">
+                    Olá, <strong>${nomeSeguro}</strong>,
+                  </p>
+                  <p style="margin: 0 0 22px 0;">
+                    Recebemos uma solicitação para redefinir a senha da sua conta na plataforma. Utilize o código de verificação abaixo para concluir:
+                  </p>
+                  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 0 0 22px 0;">
+                    <tr>
+                      <td align="center" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #f97316; border-radius: 6px; padding: 18px 16px;">
+                        <span style="font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #0b2545; font-family: 'Courier New', Courier, monospace;">
+                          ${codigoEspacado}
+                        </span>
+                      </td>
+                    </tr>
+                  </table>
+                  <p style="margin: 0 0 10px 0; font-size: 13.5px; color: #475569;">
+                    Este código expira em <strong>15 minutos</strong>.
+                  </p>
+                  <p style="margin: 0; font-size: 12.5px; color: #64748b;">
+                    Se você não solicitou esta alteração, pode ignorar este e-mail com segurança.
+                  </p>
+                </td>
+              </tr>
+              <tr>
+                <td style="background-color: #f8fafc; padding: 14px 24px; text-align: center; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b;">
+                  Equipe PET-Saúde: Informação e Saúde Digital
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+    </body>
+    </html>
+  `;
+
   const resposta = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: {
@@ -128,8 +190,8 @@ async function enviarEmailBrevo({ paraEmail, paraNome, codigo }) {
         email: process.env.BREVO_SENDER_EMAIL.trim()
       },
       to: [{ email: paraEmail, name: paraNome || paraEmail }],
-      subject: 'Código de recuperação de senha — PET-Saúde Digital',
-      htmlContent: `<p>Olá, <strong>${paraNome || 'membro'}</strong>.</p><p>Seu código de recuperação de senha é: <strong>${codigo}</strong></p><p>Este código expira em 15 minutos.</p>`
+      subject: 'Recuperação de Senha — PET-Saúde Digital',
+      htmlContent: htmlEmail
     })
   });
 
@@ -192,25 +254,16 @@ function autenticarAdmin(req, res, next) {
 // ============================================================================
 
 app.post('/api/solicitar-acesso', async (req, res) => {
-  const { nome, email, cpf, telefone, senha } = req.body;
-  if (!nome || !email || !cpf || !telefone || !senha) {
-    return res.status(400).json({ erro: 'Preencha nome, e-mail, CPF, WhatsApp e senha.' });
-  }
-
-  const cpfLimpo = String(cpf).replace(/\D/g, '');
-  const telLimpo = String(telefone).replace(/\D/g, '');
-  if (cpfLimpo.length !== 11) {
-    return res.status(400).json({ erro: 'Informe um CPF válido com 11 dígitos.' });
-  }
-  if (telLimpo.length < 10 || telLimpo.length > 11) {
-    return res.status(400).json({ erro: 'Informe um telefone/WhatsApp válido com DDD.' });
+  const { nome, email, senha } = req.body;
+  if (!nome || !email || !senha) {
+    return res.status(400).json({ erro: 'Preencha nome, e-mail e senha.' });
   }
 
   try {
     const hash = bcrypt.hashSync(senha, 10);
     await db.execute({
-      sql: 'INSERT INTO usuarios (nome, email, cpf, telefone, senha_hash, nivel, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      args: [nome.trim(), email.trim().toLowerCase(), cpf.trim(), telefone.trim(), hash, 'editor', 'pendente']
+      sql: 'INSERT INTO usuarios (nome, email, senha_hash, nivel, status) VALUES (?, ?, ?, ?, ?)',
+      args: [nome.trim(), email.trim().toLowerCase(), hash, 'editor', 'pendente']
     });
 
     res.status(201).json({
@@ -298,9 +351,9 @@ app.post('/api/esqueci-senha', async (req, res) => {
 
     res.json({
       mensagem: emailEnviado
-        ? 'Código enviado para o seu e-mail (verifique também a caixa de spam, válido por 15 minutos).'
+        ? 'Código enviado para o seu e-mail. Confira sua caixa de entrada ou spam (válido por 15 minutos).'
         : 'Código gerado (válido por 15 minutos).',
-      codigo_temporario: codigo
+      ...(emailEnviado ? {} : { codigo_temporario: codigo })
     });
   } catch (err) {
     res.status(500).json({ erro: 'Erro ao gerar código de recuperação.' });
@@ -346,7 +399,7 @@ app.post('/api/redefinir-senha', async (req, res) => {
 app.get('/api/usuarios', autenticarAdmin, async (req, res) => {
   try {
     const result = await db.execute(
-      'SELECT id, nome, email, cpf, telefone, nivel, status, criado_em FROM usuarios ORDER BY status DESC, criado_em DESC'
+      'SELECT id, nome, email, nivel, status, criado_em FROM usuarios ORDER BY status DESC, criado_em DESC'
     );
     res.json(result.rows.map(r => ({ ...r, id: Number(r.id) })));
   } catch (err) {
