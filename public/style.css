@@ -101,7 +101,7 @@ body {
 }
 
 /* ==========================================================================
-   CABEÇALHO E LOGO COMO IMAGEM
+   CABEÇALHO DE PONTA A PONTA E LOGO TRANSPARENTE
    ========================================================================== */
 .navbar {
   background: var(--navbar-bg);
@@ -110,20 +110,27 @@ body {
   position: sticky;
   top: 0;
   z-index: 100;
-  padding: 0.85rem 0;
+  padding: 0.75rem 0;
+}
+
+.navbar .container {
+  width: 100%;
+  max-width: 100%;
+  padding: 0 20px;
 }
 
 .nav-content {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
+  gap: 1.5rem;
 }
 
 .brand-logo-link {
   display: inline-flex;
   align-items: center;
   text-decoration: none;
+  flex-shrink: 0;
 }
 
 .brand-logo-img {
@@ -135,9 +142,10 @@ body {
 }
 
 body.dark-mode .brand-logo-img {
-  background: #FFFFFF;
-  padding: 4px 10px;
-  border-radius: 10px;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.35));
 }
 
 .brand-fallback {
@@ -164,7 +172,14 @@ body.dark-mode .brand-logo-img {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 1.1rem;
+  gap: 1rem;
+  flex-wrap: nowrap;
+}
+
+.nav-links a,
+.nav-links button,
+.user-greeting {
+  white-space: nowrap;
 }
 
 .nav-links a {
@@ -183,6 +198,7 @@ body.dark-mode .brand-logo-img {
 .btn-theme-toggle {
   width: 40px;
   height: 40px;
+  flex-shrink: 0;
   border-radius: 50%;
   border: 2px solid var(--blue-border);
   background: var(--blue-light-bg);
@@ -241,11 +257,11 @@ body.dark-mode .brand-logo-img {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 0.7rem 1.35rem;
+  padding: 0.65rem 1.25rem;
   border-radius: 50px;
   font-family: inherit;
   font-weight: 700;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   cursor: pointer;
   text-decoration: none;
   border: none;
@@ -713,13 +729,15 @@ body.dark-mode .summary-box {
 /* ==========================================================================
    RESPONSIVIDADE
    ========================================================================== */
+@media (max-width: 1060px) {
+  .nav-links a {
+    display: none;
+  }
+}
+
 @media (max-width: 900px) {
   .hero-grid {
     grid-template-columns: 1fr;
-  }
-
-  .nav-links a {
-    display: none;
   }
 }
 
