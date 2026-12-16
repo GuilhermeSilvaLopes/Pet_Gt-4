@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PET-Saúde: Informação e Saúde Digital</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="guest-mode">
+
+  <div class="bg-pattern" aria-hidden="true"></div>
+
+  <!-- Cabeçalho Institucional -->
+  <header class="navbar">
+    <div class="container nav-content">
+      <a href="#" class="brand-logo-link">
+        <img 
+          src="assets/pet.png" 
+          alt="Logo PET-Saúde: Informação e Saúde Digital" 
+          class="brand-logo-img"
+          onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+        >
+        <div class="brand-fallback" style="display: none;">
+          <span class="brand-badge">PET-SAÚDE</span>
+          <span class="brand-sub">Informação e Saúde Digital</span>
+        </div>
+      </a>
+
+      <nav class="nav-links">
+        <a href="#destaque">Destaque</a>
+        <a href="#acervo">Conteúdos</a>
+        <a href="#sobre">Sobre o Projeto</a>
+
+        <!-- Controles exibidos APENAS para Membros Aprovados (Admin ou Editor) -->
+        <button class="btn-orange member-only" id="openUploadModal">+ Anexar Vídeo</button>
+
+        <!-- Controle exibido APENAS para Administradores -->
+        <button class="btn-primary admin-only" id="openTeamModal">
+          👥 Equipe <span class="badge-count" id="pendingCountBadge" hidden>0</span>
+        </button>
+
+        <!-- Botão de Login / Status da Sessão -->
+        <button class="btn-outline" id="openLoginModal">🔒 Área do Membro</button>
+        <div class="user-session member-only" id="userSessionBox">
+          <span class="user-greeting" id="loggedUserLabel">Olá, Equipe PET</span>
+          <button class="btn-logout" id="logoutBtn" title="Sair do modo de edição">Sair</button>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Faixa informativa discreta quando estiver logado -->
+  <div class="admin-banner member-only">
+    <div class="container">
+      <span id="roleBannerText">🛠️ <strong>Modo de Edição Ativo:</strong> Você pode anexar novos vídeos e editar resumos.</span>
+    </div>
+  </div>
+
+  <!-- Seção Hero / Vídeo em Destaque -->
+  <section id="destaque" class="hero-section">
+    <div class="container hero-grid">
+      <div class="hero-text">
+        <span class="pill-tag">NOVO CONTEÚDO EDUCATIVO</span>
+        <h1 class="hero-title">
+          VÍDEO NOVO <br>
+          <span class="highlight-orange">NO CANAL!</span>
+        </h1>
+        <p class="hero-description">
+          Confira as produções audiovisuais desenvolvidas pelo grupo de extensão 
+          <strong>PET-Saúde: Informação e Saúde Digital</strong> para aproximar a tecnologia, 
+          a informação e o cuidado no SUS da população.
+        </p>
+        <div class="hero-actions">
+          <label for="featured-video-input" class="btn-orange member-only">
+            📎 Alterar Vídeo em Destaque
+          </label>
+          <input type="file" id="featured-video-input" accept="video/*" hidden>
+          <a href="#acervo" class="btn-outline">Explorar Acervo Completo</a>
+        </div>
+      </div>
+
+      <!-- Moldura de Vídeo Estilo Story -->
+      <div class="story-frame-wrapper">
+        <div class="story-card featured-card">
+          <div class="video-container" id="featuredVideoBox">
+            <div class="video-placeholder" id="featuredPlaceholder">
+              <div class="play-icon">▶</div>
+              <p class="guest-only">Vídeo em destaque em breve disponível para visualização.</p>
+              <p class="member-only">Clique em <strong>"Alterar Vídeo em Destaque"</strong> para anexar o arquivo MP4.</p>
+            </div>
+            <video id="featuredPlayer" controls hidden></video>
+          </div>
+          
+          <div class="summary-box">
+            <div class="summary-header">
+              <span class="summary-label">RESUMO DO VÍDEO</span>
+              <button class="btn-edit-text member-only" onclick="toggleEdit('featuredSummary')">✏️ Editar Resumo</button>
+            </div>
+            <p id="featuredSummary" class="summary-text" contenteditable="false">
+              Assista ao nosso vídeo mais recente sobre transformação digital na saúde pública, 
+              acesso à informação segura e o papel da extensão universitária no fortalecimento do SUS.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Galeria / Acervo de Vídeos e Resumos -->
+  <section id="acervo" class="gallery-section">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <span class="section-kicker">REPOSITÓRIO AUDIOVISUAL</span>
+          <h2 class="section-title">CONTEÚDOS PRODUZIDOS</h2>
+        </div>
+        <button class="btn-orange member-only" id="addCardBtn">+ Novo Card de Vídeo</button>
+      </div>
+
+      <div class="videos-grid" id="videosGrid">
+        <p style="color: var(--text-muted); grid-column: 1 / -1;">
+          Carregando conteúdos...
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       ESPAÇO RESERVADO PARA INFORMAÇÕES DOS CRIADORES (Em branco)
+       ======================================================================== -->
+  <footer id="sobre" class="institutional-footer">
+    <div class="container">
+      <div class="creators-space" style="min-height: 80px;">
+        
+      </div>
+    </div>
+  </footer>
+
+  <!-- ========================================================================
+       MODAL DE LOGIN E SOLICITAÇÃO DE ACESSO
+       ======================================================================== -->
+  <div class="modal-backdrop" id="loginModal" hidden>
+    <div class="modal-card login-modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">EQUIPE PET-SAÚDE</span>
+          <h3 id="authModalTitle">Entrar no Painel</h3>
+        </div>
+        <button class="close-modal" id="closeLoginModal">&times;</button>
+      </div>
+
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" id="tabLogin">Já tenho acesso</button>
+        <button type="button" class="auth-tab" id="tabRegister">Solicitar acesso</button>
+      </div>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="loginEmail">E-mail</label>
+          <input type="email" id="loginEmail" placeholder="seuemail@exemplo.com" required>
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">Senha</label>
+          <input type="password" id="loginPassword" placeholder="Digite sua senha" required>
+        </div>
+        <p class="login-error" id="loginError" hidden></p>
+        
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" id="cancelLoginModal">Cancelar</button>
+          <button type="submit" class="btn-primary">Entrar</button>
+        </div>
+      </form>
+
+      <form id="registerForm" hidden>
+        <p class="modal-subtitle">
+          Preencha seus dados abaixo. Um administrador da equipe analisará e liberará seu nível de permissão.
+        </p>
+        <div class="form-group">
+          <label for="regName">Nome Completo</label>
+          <input type="text" id="regName" placeholder="Ex: Maria Oliveira" required>
+        </div>
+        <div class="form-group">
+          <label for="regEmail">Seu E-mail</label>
+          <input type="email" id="regEmail" placeholder="maria@exemplo.com" required>
+        </div>
+        <div class="form-group">
+          <label for="regPassword">Crie uma Senha</label>
+          <input type="password" id="regPassword" placeholder="Mínimo 6 caracteres" minlength="6" required>
+        </div>
+        <p class="login-error" id="registerFeedback" hidden></p>
+        <p class="login-success" id="registerSuccess" hidden></p>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" id="cancelRegisterModal">Cancelar</button>
+          <button type="submit" class="btn-orange">Enviar Pedido</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL DE GERENCIAMENTO DA EQUIPE (SOMENTE ADMIN)
+       ======================================================================== -->
+  <div class="modal-backdrop" id="teamModal" hidden>
+    <div class="modal-card team-modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">PAINEL DO ADMINISTRADOR</span>
+          <h3>Gerenciar Equipe e Solicitações</h3>
+        </div>
+        <button class="close-modal" id="closeTeamModal">&times;</button>
+      </div>
+      <p class="modal-subtitle">
+        Aprove novos pedidos de acesso, defina o nível de permissão (<strong>Editor</strong> ou <strong>Administrador</strong>) ou remova integrantes.
+      </p>
+
+      <div class="team-list" id="teamListContainer">
+        <p>Carregando membros...</p>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-primary" id="closeTeamModalBtn">Concluir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL DE UPLOAD DE VÍDEO
+       ======================================================================== -->
+  <div class="modal-backdrop" id="uploadModal" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Publicar Novo Conteúdo</h3>
+        <button class="close-modal" id="closeUploadModal">&times;</button>
+      </div>
+      <form id="newVideoForm">
+        <div class="form-group">
+          <label for="videoTitle">Título do Conteúdo</label>
+          <input type="text" id="videoTitle" placeholder="Ex: Como funciona a Telessaúde?" required>
+        </div>
+        <div class="form-group">
+          <label for="videoCategory">Categoria / Eixo</label>
+          <input type="text" id="videoCategory" placeholder="Ex: Informação e Saúde Digital" required>
+        </div>
+        <div class="form-group">
+          <label for="videoFile">Arquivo de Vídeo (MP4, WebM, MOV)</label>
+          <input type="file" id="videoFile" accept="video/*" required>
+        </div>
+        <div class="form-group">
+          <label for="videoSummary">Breve Resumo do Vídeo</label>
+          <textarea id="videoSummary" rows="4" placeholder="Descreva os principais pontos abordados no vídeo..." required></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" id="cancelModal">Cancelar</button>
+          <button type="submit" class="btn-orange">Publicar na Página</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
