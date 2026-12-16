@@ -6,12 +6,74 @@ const uploadModal = document.getElementById('uploadModal');
 const teamModal = document.getElementById('teamModal');
 const loginForm = document.getElementById('loginForm');
 const registerForm = document.getElementById('registerForm');
+const recoveryBox = document.getElementById('recoveryBox');
+const authTabsBox = document.getElementById('authTabsBox');
 const loginError = document.getElementById('loginError');
 const openLoginBtn = document.getElementById('openLoginModal');
 const logoutBtn = document.getElementById('logoutBtn');
 const loggedUserLabel = document.getElementById('loggedUserLabel');
+const themeToggleBtn = document.getElementById('themeToggleBtn');
 
 let featuredVideoId = null;
+
+// ============================================================================
+// 0. MODO ESCURO (DARK MODE) COM SALVAMENTO NO NAVEGADOR
+// ============================================================================
+function aplicarTema(tema) {
+  if (tema === 'dark') {
+    body.classList.add('dark-mode');
+    themeToggleBtn.textContent = '☀️';
+    themeToggleBtn.title = 'Mudar para Modo Claro';
+  } else {
+    body.classList.remove('dark-mode');
+    themeToggleBtn.textContent = '🌙';
+    themeToggleBtn.title = 'Mudar para Modo Escuro';
+  }
+}
+
+const temaSalvo = localStorage.getItem('petSaudeTheme') || 'light';
+aplicarTema(temaSalvo);
+
+themeToggleBtn.addEventListener('click', () => {
+  const proximoTema = body.classList.contains('dark-mode') ? 'light' : 'dark';
+  localStorage.setItem('petSaudeTheme', proximoTema);
+  aplicarTema(proximoTema);
+});
+
+// ============================================================================
+// MÁSCARAS DE ENTRADA NO CADASTRO (CPF E TELEFONE/WHATSAPP)
+// ============================================================================
+function mascaraCPF(valor) {
+  return valor
+    .replace(/\D/g, '')
+    .slice(0, 11)
+    .replace(/(\d{3})(\d)/, '$1.$2')
+    .replace(/(\d{3})(\d)/, '$1.$2')
+    .replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+}
+
+function mascaraTelefone(valor) {
+  const nums = valor.replace(/\D/g, '').slice(0, 11);
+  if (nums.length <= 10) {
+    return nums
+      .replace(/(\d{2})(\d)/, '($1) $2')
+      .replace(/(\d{4})(\d)/, '$1-$2');
+  }
+  return nums
+    .replace(/(\d{2})(\d)/, '($1) $2')
+    .replace(/(\d{5})(\d)/, '$1-$2');
+}
+
+const regCpfInput = document.getElementById('regCpf');
+const regPhoneInput = document.getElementById('regPhone');
+
+regCpfInput.addEventListener('input', (e) => {
+  e.target.value = mascaraCPF(e.target.value);
+});
+
+regPhoneInput.addEventListener('input', (e) => {
+  e.target.value = mascaraTelefone(e.target.value);
+});
 
 function getToken() {
   return localStorage.getItem('petSaudeToken');
@@ -71,27 +133,127 @@ if (getToken() && savedUserObj) {
 const tabLogin = document.getElementById('tabLogin');
 const tabRegister = document.getElementById('tabRegister');
 
-tabLogin.addEventListener('click', () => {
+function mostrarAbaLogin() {
+  authTabsBox.hidden = false;
   tabLogin.classList.add('active');
   tabRegister.classList.remove('active');
   loginForm.hidden = false;
   registerForm.hidden = true;
+  recoveryBox.hidden = true;
   document.getElementById('authModalTitle').textContent = 'Entrar no Painel';
-});
+}
+
+tabLogin.addEventListener('click', mostrarAbaLogin);
 
 tabRegister.addEventListener('click', () => {
+  authTabsBox.hidden = false;
   tabRegister.classList.add('active');
   tabLogin.classList.remove('active');
   loginForm.hidden = true;
   registerForm.hidden = false;
+  recoveryBox.hidden = true;
   document.getElementById('authModalTitle').textContent = 'Solicitar Acesso à Equipe';
   document.getElementById('registerFeedback').hidden = true;
   document.getElementById('registerSuccess').hidden = true;
 });
 
+// ============================================================================
+// FLUXO DE RECUPERAÇÃO DE SENHA
+// ============================================================================
+document.getElementById('openForgotPasswordBtn').addEventListener('click', () => {
+  authTabsBox.hidden = true;
+  loginForm.hidden = true;
+  registerForm.hidden = true;
+  recoveryBox.hidden = false;
+  document.getElementById('authModalTitle').textContent = 'Recuperar Senha';
+
+  document.getElementById('recoveryError').hidden = true;
+  document.getElementById('recoveryCodeNotice').hidden = true;
+  document.getElementById('confirmResetForm').hidden = true;
+  document.getElementById('resetConfirmError').hidden = true;
+  document.getElementById('resetConfirmSuccess').hidden = true;
+
+  const emailDigitado = document.getElementById('loginEmail').value.trim();
+  if (emailDigitado) {
+    document.getElementById('recoveryEmail').value = emailDigitado;
+  }
+});
+
+[document.getElementById('backToLoginBtn'), document.getElementById('backToLoginBtn2')].forEach(btn => {
+  btn.addEventListener('click', mostrarAbaLogin);
+});
+
+document.getElementById('requestResetForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = document.getElementById('recoveryEmail').value.trim();
+  const errEl = document.getElementById('recoveryError');
+  const noticeEl = document.getElementById('recoveryCodeNotice');
+
+  errEl.hidden = true;
+  noticeEl.hidden = true;
+
+  try {
+    const res = await fetch(`${API_URL}/api/esqueci-senha`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      errEl.textContent = data.erro || 'Não foi possível gerar o código.';
+      errEl.hidden = false;
+      return;
+    }
+
+    noticeEl.innerHTML = `${data.mensagem}<br><strong>Seu código: ${data.codigo_temporario}</strong>`;
+    noticeEl.hidden = false;
+    document.getElementById('recoveryCodeInput').value = data.codigo_temporario;
+    document.getElementById('confirmResetForm').hidden = false;
+  } catch {
+    errEl.textContent = 'Erro de conexão com o servidor.';
+    errEl.hidden = false;
+  }
+});
+
+document.getElementById('confirmResetForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = document.getElementById('recoveryEmail').value.trim();
+  const codigo = document.getElementById('recoveryCodeInput').value.trim();
+  const novaSenha = document.getElementById('newRecoveryPassword').value;
+  const errEl = document.getElementById('resetConfirmError');
+  const okEl = document.getElementById('resetConfirmSuccess');
+
+  errEl.hidden = true;
+  okEl.hidden = true;
+
+  try {
+    const res = await fetch(`${API_URL}/api/redefinir-senha`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, codigo, novaSenha })
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      errEl.textContent = data.erro || 'Erro ao redefinir senha.';
+      errEl.hidden = false;
+      return;
+    }
+
+    okEl.textContent = data.mensagem;
+    okEl.hidden = false;
+    document.getElementById('confirmResetForm').reset();
+    document.getElementById('loginEmail').value = email;
+  } catch {
+    errEl.textContent = 'Erro de conexão com o servidor.';
+    errEl.hidden = false;
+  }
+});
+
 openLoginBtn.addEventListener('click', () => {
   loginError.hidden = true;
-  tabLogin.click();
+  mostrarAbaLogin();
   loginModal.hidden = false;
 });
 
@@ -137,6 +299,8 @@ registerForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const nome = document.getElementById('regName').value.trim();
   const email = document.getElementById('regEmail').value.trim();
+  const cpf = document.getElementById('regCpf').value.trim();
+  const telefone = document.getElementById('regPhone').value.trim();
   const senha = document.getElementById('regPassword').value;
   const feedbackErr = document.getElementById('registerFeedback');
   const feedbackOk = document.getElementById('registerSuccess');
@@ -148,7 +312,7 @@ registerForm.addEventListener('submit', async (e) => {
     const res = await fetch(`${API_URL}/api/solicitar-acesso`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nome, email, senha })
+      body: JSON.stringify({ nome, email, cpf, telefone, senha })
     });
 
     const data = await res.json();
@@ -221,13 +385,16 @@ async function carregarEquipe() {
     usuarios.forEach(u => {
       const isPendente = u.status === 'pendente';
       const isSelf = currentUser && currentUser.id === u.id;
+      const detalhesContato = [u.email, u.cpf ? `CPF: ${u.cpf}` : '', u.telefone ? `WhatsApp: ${u.telefone}` : '']
+        .filter(Boolean)
+        .join(' • ');
 
       const row = document.createElement('div');
       row.className = `team-member-row ${isPendente ? 'pending-row' : ''}`;
       row.innerHTML = `
         <div class="member-info">
           <strong>${u.nome} ${isSelf ? '(Você)' : ''}</strong>
-          <span>${u.email}</span>
+          <span>${detalhesContato}</span>
           <small class="status-pill ${isPendente ? 'status-pending' : 'status-approved'}">
             ${isPendente ? '⏳ Aguardando Aprovação' : '✅ Membro Ativo'}
           </small>
@@ -290,90 +457,89 @@ async function removerMembro(id, isPedido) {
 }
 
 // ============================================================================
-// 3. VÍDEOS E RESUMOS (Nuvem Cloudinary)
+// 3. CARREGAR VÍDEOS DO BANCO TURSO / CLOUDINARY
 // ============================================================================
 async function carregarConteudos() {
   const grid = document.getElementById('videosGrid');
-  const isMember = body.classList.contains('member-mode');
+  const featuredPlayer = document.getElementById('featuredPlayer');
+  const featuredPlaceholder = document.getElementById('featuredPlaceholder');
+  const featuredSummary = document.getElementById('featuredSummary');
 
   try {
     const res = await fetch(`${API_URL}/api/conteudos`);
-    const lista = await res.json();
+    const conteudos = await res.json();
 
-    const destaque = lista.find(item => item.destaque === 1);
-    const comuns = lista.filter(item => item.destaque !== 1);
-
+    const destaque = conteudos.find(c => c.destaque === 1) || conteudos[0];
     if (destaque) {
       featuredVideoId = destaque.id;
-      const player = document.getElementById('featuredPlayer');
-      const placeholder = document.getElementById('featuredPlaceholder');
-      player.src = resolverUrlVideo(destaque.video_url);
-      player.hidden = false;
-      placeholder.hidden = true;
-      document.getElementById('featuredSummary').textContent = destaque.resumo;
+      featuredPlayer.src = resolverUrlVideo(destaque.video_url);
+      featuredPlayer.hidden = false;
+      featuredPlaceholder.hidden = true;
+      featuredSummary.textContent = destaque.resumo;
+    } else {
+      featuredVideoId = null;
+      featuredPlayer.hidden = true;
+      featuredPlaceholder.hidden = false;
     }
 
-    if (comuns.length === 0) {
-      grid.innerHTML = isMember
-        ? `<p style="color: var(--text-muted); grid-column: 1 / -1;">Nenhum vídeo publicado ainda. Clique em <strong>+ Novo Card de Vídeo</strong> para adicionar.</p>`
-        : `<p style="color: var(--text-muted); grid-column: 1 / -1;">Nenhum vídeo publicado no momento.</p>`;
+    const listaGaleria = destaque
+      ? conteudos.filter(c => c.id !== destaque.id)
+      : conteudos;
+
+    if (listaGaleria.length === 0 && !destaque) {
+      grid.innerHTML =
+        '<p style="color: var(--text-muted); grid-column: 1 / -1;">Nenhum vídeo publicado ainda.</p>';
       return;
     }
 
     grid.innerHTML = '';
-    comuns.forEach(item => {
+    listaGaleria.forEach(item => {
       const card = document.createElement('article');
       card.className = 'video-card';
       card.innerHTML = `
         <div class="card-media">
-          <video src="${resolverUrlVideo(item.video_url)}" controls preload="metadata"></video>
+          <video controls src="${resolverUrlVideo(item.video_url)}"></video>
         </div>
         <div class="summary-box">
           <div class="summary-header">
-            <h3 class="card-title" ${isMember ? 'contenteditable="true"' : ''} onblur="salvarEdicao(${item.id}, this, 'titulo')">${item.titulo}</h3>
+            <h3 class="card-title" id="title_${item.id}" contenteditable="false">${item.titulo}</h3>
             <span class="tag-tema">${item.categoria}</span>
           </div>
-          <p class="summary-text" ${isMember ? 'contenteditable="true"' : ''} onblur="salvarEdicao(${item.id}, this, 'resumo')">${item.resumo}</p>
-          ${isMember ? `
-            <div class="card-admin-footer">
-              <button type="button" class="btn-delete-card" onclick="deletarConteudo(${item.id})">🗑️ Remover Vídeo</button>
-            </div>
-          ` : ''}
+          <p class="summary-text" id="resumo_${item.id}" contenteditable="false">${item.resumo}</p>
+          <div class="card-admin-footer member-only" style="gap: 0.5rem;">
+            <button type="button" class="btn-edit-text" onclick="editarCard(${item.id}, this)">✏️ Editar</button>
+            <button type="button" class="btn-delete-card" onclick="excluirCard(${item.id})">🗑️ Excluir</button>
+          </div>
         </div>
       `;
       grid.appendChild(card);
     });
   } catch (err) {
     console.error('Erro ao carregar conteúdos:', err);
+    grid.innerHTML =
+      '<p style="color: #DC2626; grid-column: 1 / -1;">Erro ao carregar vídeos do servidor.</p>';
   }
 }
 
-[document.getElementById('openUploadModal'), document.getElementById('addCardBtn')].forEach(btn => {
-  btn.addEventListener('click', () => {
-    if (getToken()) uploadModal.hidden = false;
-  });
-});
-
-[document.getElementById('closeUploadModal'), document.getElementById('cancelModal')].forEach(btn => {
-  btn.addEventListener('click', () => (uploadModal.hidden = true));
-});
-
-document.getElementById('newVideoForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
+// ============================================================================
+// 4. UPLOAD DE VÍDEO EM DESTAQUE E NOVO CARD
+// ============================================================================
+document.getElementById('featured-video-input').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
   const token = getToken();
-  if (!token) return;
+  if (!file || !token) return;
 
-  const submitBtn = e.target.querySelector('button[type="submit"]');
-  const textoOriginal = submitBtn.textContent;
-  submitBtn.disabled = true;
-  submitBtn.textContent = '⏳ Enviando vídeo para a nuvem...';
-
+  const resumoAtual = document.getElementById('featuredSummary').textContent.trim();
   const formData = new FormData();
-  formData.append('titulo', document.getElementById('videoTitle').value);
-  formData.append('categoria', document.getElementById('videoCategory').value);
-  formData.append('resumo', document.getElementById('videoSummary').value);
-  formData.append('video', document.getElementById('videoFile').files[0]);
-  formData.append('destaque', '0');
+  formData.append('video', file);
+  formData.append('titulo', 'Vídeo em Destaque PET-Saúde');
+  formData.append('categoria', 'Destaque');
+  formData.append('resumo', resumoAtual);
+  formData.append('destaque', '1');
+
+  const labelBtn = document.querySelector('label[for="featured-video-input"]');
+  const textoOriginal = labelBtn.textContent;
+  labelBtn.textContent = '⏳ Enviando vídeo para a nuvem...';
 
   try {
     const res = await fetch(`${API_URL}/api/conteudos`, {
@@ -382,76 +548,141 @@ document.getElementById('newVideoForm').addEventListener('submit', async (e) => 
       body: formData
     });
 
-    if (res.ok) {
-      e.target.reset();
-      uploadModal.hidden = true;
-      carregarConteudos();
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.erro || 'Erro ao enviar vídeo em destaque.');
     } else {
-      const errData = await res.json();
-      alert(errData.erro || 'Erro ao publicar o vídeo.');
+      await carregarConteudos();
     }
+  } catch (err) {
+    alert('Erro de conexão ao enviar o vídeo.');
   } finally {
-    submitBtn.disabled = false;
-    submitBtn.textContent = textoOriginal;
+    labelBtn.textContent = textoOriginal;
+    e.target.value = '';
   }
 });
 
-document.getElementById('featured-video-input').addEventListener('change', async (e) => {
-  const token = getToken();
-  const file = e.target.files[0];
-  if (!token || !file) return;
-
-  const resumoAtual = document.getElementById('featuredSummary').textContent.trim();
-  const formData = new FormData();
-  formData.append('titulo', 'Vídeo em Destaque');
-  formData.append('categoria', 'Destaque');
-  formData.append('resumo', resumoAtual);
-  formData.append('video', file);
-  formData.append('destaque', '1');
-
-  const res = await fetch(`${API_URL}/api/conteudos`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    body: formData
-  });
-
-  if (res.ok) carregarConteudos();
-  else alert('Erro ao enviar o vídeo em destaque para o Cloudinary.');
+[document.getElementById('openUploadModal'), document.getElementById('addCardBtn')].forEach(btn => {
+  if (btn) btn.addEventListener('click', () => (uploadModal.hidden = false));
 });
 
-function toggleEdit(elementId) {
-  if (!getToken()) return;
-  const el = document.getElementById(elementId);
-  const isEditable = el.getAttribute('contenteditable') === 'true';
-  el.setAttribute('contenteditable', !isEditable);
+[document.getElementById('closeUploadModal'), document.getElementById('cancelModal')].forEach(btn => {
+  if (btn) btn.addEventListener('click', () => (uploadModal.hidden = true));
+});
 
-  if (!isEditable) {
-    el.focus();
-  } else if (featuredVideoId) {
-    salvarEdicao(featuredVideoId, el, 'resumo');
-  }
-}
-
-async function salvarEdicao(id, elemento, campo) {
+document.getElementById('newVideoForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
   const token = getToken();
   if (!token) return;
 
-  const payload = {};
-  payload[campo] = elemento.textContent.trim();
+  const titulo = document.getElementById('videoTitle').value.trim();
+  const categoria = document.getElementById('videoCategory').value.trim();
+  const resumo = document.getElementById('videoSummary').value.trim();
+  const fileInput = document.getElementById('videoFile');
+  const submitBtn = e.target.querySelector('button[type="submit"]');
 
-  await fetch(`${API_URL}/api/conteudos/${id}`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`
-    },
-    body: JSON.stringify(payload)
-  });
+  if (!fileInput.files[0]) return;
+
+  const formData = new FormData();
+  formData.append('titulo', titulo);
+  formData.append('categoria', categoria);
+  formData.append('resumo', resumo);
+  formData.append('destaque', '0');
+  formData.append('video', fileInput.files[0]);
+
+  const textoBtn = submitBtn.textContent;
+  submitBtn.disabled = true;
+  submitBtn.textContent = '⏳ Enviando para a nuvem...';
+
+  try {
+    const res = await fetch(`${API_URL}/api/conteudos`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.erro || 'Erro ao publicar conteúdo.');
+      return;
+    }
+
+    e.target.reset();
+    uploadModal.hidden = true;
+    await carregarConteudos();
+  } catch (err) {
+    alert('Erro de conexão com o servidor.');
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = textoBtn;
+  }
+});
+
+// ============================================================================
+// 5. EDIÇÃO E EXCLUSÃO DE CONTEÚDOS
+// ============================================================================
+async function toggleEdit(elementId) {
+  const el = document.getElementById(elementId);
+  const btn = el.parentElement.querySelector('.btn-edit-text');
+  const isEditing = el.getAttribute('contenteditable') === 'true';
+
+  if (!isEditing) {
+    el.setAttribute('contenteditable', 'true');
+    el.focus();
+    btn.textContent = '💾 Salvar';
+  } else {
+    el.setAttribute('contenteditable', 'false');
+    btn.textContent = '✏️ Editar Resumo';
+
+    const token = getToken();
+    if (featuredVideoId && token) {
+      await fetch(`${API_URL}/api/conteudos/${featuredVideoId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ resumo: el.textContent.trim() })
+      });
+    }
+  }
 }
 
-async function deletarConteudo(id) {
+async function editarCard(id, btn) {
+  const titleEl = document.getElementById(`title_${id}`);
+  const resumoEl = document.getElementById(`resumo_${id}`);
+  const isEditing = resumoEl.getAttribute('contenteditable') === 'true';
+
+  if (!isEditing) {
+    titleEl.setAttribute('contenteditable', 'true');
+    resumoEl.setAttribute('contenteditable', 'true');
+    resumoEl.focus();
+    btn.textContent = '💾 Salvar';
+  } else {
+    titleEl.setAttribute('contenteditable', 'false');
+    resumoEl.setAttribute('contenteditable', 'false');
+    btn.textContent = '✏️ Editar';
+
+    const token = getToken();
+    if (!token) return;
+
+    await fetch(`${API_URL}/api/conteudos/${id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        titulo: titleEl.textContent.trim(),
+        resumo: resumoEl.textContent.trim()
+      })
+    });
+  }
+}
+
+async function excluirCard(id) {
   const token = getToken();
-  if (!token || !confirm('Deseja realmente excluir este vídeo?')) return;
+  if (!token || !confirm('Tem certeza que deseja excluir este vídeo permanentemente?')) return;
 
   const res = await fetch(`${API_URL}/api/conteudos/${id}`, {
     method: 'DELETE',

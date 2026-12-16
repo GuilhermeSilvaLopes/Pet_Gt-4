@@ -34,6 +34,11 @@
         <a href="#acervo">Conteúdos</a>
         <a href="#sobre">Sobre o Projeto</a>
 
+        <!-- Botão de Alternância Claro / Escuro -->
+        <button type="button" class="btn-theme-toggle" id="themeToggleBtn" title="Alternar modo claro/escuro" aria-label="Alternar tema">
+          🌙
+        </button>
+
         <!-- Controles exibidos APENAS para Membros Aprovados (Admin ou Editor) -->
         <button class="btn-orange member-only" id="openUploadModal">+ Anexar Vídeo</button>
 
@@ -140,7 +145,7 @@
   </footer>
 
   <!-- ========================================================================
-       MODAL DE LOGIN E SOLICITAÇÃO DE ACESSO
+       MODAL DE LOGIN, SOLICITAÇÃO DE ACESSO E RECUPERAÇÃO DE SENHA
        ======================================================================== -->
   <div class="modal-backdrop" id="loginModal" hidden>
     <div class="modal-card login-modal-card">
@@ -152,11 +157,12 @@
         <button class="close-modal" id="closeLoginModal">&times;</button>
       </div>
 
-      <div class="auth-tabs">
+      <div class="auth-tabs" id="authTabsBox">
         <button type="button" class="auth-tab active" id="tabLogin">Já tenho acesso</button>
         <button type="button" class="auth-tab" id="tabRegister">Solicitar acesso</button>
       </div>
 
+      <!-- Formulário de Login -->
       <form id="loginForm">
         <div class="form-group">
           <label for="loginEmail">E-mail</label>
@@ -165,6 +171,11 @@
         <div class="form-group">
           <label for="loginPassword">Senha</label>
           <input type="password" id="loginPassword" placeholder="Digite sua senha" required>
+          <div class="forgot-password-row">
+            <button type="button" class="btn-link-forgot" id="openForgotPasswordBtn">
+              Esqueci minha senha
+            </button>
+          </div>
         </div>
         <p class="login-error" id="loginError" hidden></p>
         
@@ -174,6 +185,7 @@
         </div>
       </form>
 
+      <!-- Formulário de Cadastro com Máscaras -->
       <form id="registerForm" hidden>
         <p class="modal-subtitle">
           Preencha seus dados abaixo. Um administrador da equipe analisará e liberará seu nível de permissão.
@@ -185,6 +197,16 @@
         <div class="form-group">
           <label for="regEmail">Seu E-mail</label>
           <input type="email" id="regEmail" placeholder="maria@exemplo.com" required>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="regCpf">CPF</label>
+            <input type="text" id="regCpf" placeholder="000.000.000-00" maxlength="14" inputmode="numeric" required>
+          </div>
+          <div class="form-group">
+            <label for="regPhone">WhatsApp</label>
+            <input type="text" id="regPhone" placeholder="(61) 99999-9999" maxlength="15" inputmode="numeric" required>
+          </div>
         </div>
         <div class="form-group">
           <label for="regPassword">Crie uma Senha</label>
@@ -198,6 +220,45 @@
           <button type="submit" class="btn-orange">Enviar Pedido</button>
         </div>
       </form>
+
+      <!-- Formulário de Recuperação de Senha -->
+      <div id="recoveryBox" hidden>
+        <p class="modal-subtitle">
+          Informe o e-mail cadastrado para gerar um código de verificação e definir uma nova senha.
+        </p>
+
+        <form id="requestResetForm">
+          <div class="form-group">
+            <label for="recoveryEmail">E-mail Cadastrado</label>
+            <input type="email" id="recoveryEmail" placeholder="seuemail@exemplo.com" required>
+          </div>
+          <p class="login-error" id="recoveryError" hidden></p>
+          <p class="login-success" id="recoveryCodeNotice" hidden></p>
+
+          <div class="modal-actions">
+            <button type="button" class="btn-outline" id="backToLoginBtn">Voltar ao Login</button>
+            <button type="submit" class="btn-primary">Gerar Código</button>
+          </div>
+        </form>
+
+        <form id="confirmResetForm" hidden style="margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--blue-border);">
+          <div class="form-group">
+            <label for="recoveryCodeInput">Código de Verificação (6 dígitos)</label>
+            <input type="text" id="recoveryCodeInput" placeholder="000000" maxlength="6" inputmode="numeric" required>
+          </div>
+          <div class="form-group">
+            <label for="newRecoveryPassword">Nova Senha</label>
+            <input type="password" id="newRecoveryPassword" placeholder="Mínimo 6 caracteres" minlength="6" required>
+          </div>
+          <p class="login-error" id="resetConfirmError" hidden></p>
+          <p class="login-success" id="resetConfirmSuccess" hidden></p>
+
+          <div class="modal-actions">
+            <button type="button" class="btn-outline" id="backToLoginBtn2">Voltar</button>
+            <button type="submit" class="btn-orange">Salvar Nova Senha</button>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
 

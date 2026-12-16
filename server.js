@@ -6,6 +6,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const cors = require('cors');
 const path = require('path');
+const crypto = require('crypto');
 const cloudinary = require('cloudinary').v2;
 
 const app = express();
@@ -42,18 +43,35 @@ const ADMIN_PRINCIPAL = {
   senha: 'pet2026_admin'
 };
 
+async function garantirColuna(tabela, definicao) {
+  try {
+    await db.execute(`ALTER TABLE ${tabela} ADD COLUMN ${definicao}`);
+  } catch (err) {
+    // Ignora se a coluna já existir no Turso
+  }
+}
+
 async function inicializarBanco() {
   await db.execute(`
     CREATE TABLE IF NOT EXISTS usuarios (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       nome TEXT NOT NULL,
       email TEXT NOT NULL UNIQUE,
+      cpf TEXT,
+      telefone TEXT,
       senha_hash TEXT NOT NULL,
       nivel TEXT DEFAULT 'editor',
       status TEXT DEFAULT 'pendente',
+      codigo_recuperacao TEXT,
+      expira_recuperacao INTEGER,
       criado_em DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `);
+
+  await garantirColuna('usuarios', 'cpf TEXT');
+  await garantirColuna('usuarios', 'telefone TEXT');
+  await garantirColuna('usuarios', 'codigo_recuperacao TEXT');
+  await garantirColuna('usuarios', 'expira_recuperacao INTEGER');
 
   await db.execute(`
     CREATE TABLE IF NOT EXISTS conteudos (
@@ -136,20 +154,30 @@ function autenticarAdmin(req, res, next) {
 }
 
 // ============================================================================
-// ROTAS DE AUTENTICAÇÃO E GESTÃO DE MEMBROS
+// ROTAS DE AUTENTICAÇÃO, RECUPERAÇÃO DE SENHA E GESTÃO DE MEMBROS
 // ============================================================================
 
 app.post('/api/solicitar-acesso', async (req, res) => {
-  const { nome, email, senha } = req.body;
-  if (!nome || !email || !senha) {
-    return res.status(400).json({ erro: 'Preencha nome, e-mail e senha.' });
+  const { nome, email, cpf, telefone, senha } = req.body;
+  if (!nome || !email || !cpf || !telefone || !senha) {
+    return res.status(400).json({ erro: 'Preencha nome, e-mail, CPF, WhatsApp e senha.' });
+  }
+
+  const cpfLimpo = String(cpf).replace(/\D/g, '');
+  const telLimpo = String(telefone).replace(/\D/g, '');
+
+  if (cpfLimpo.length !== 11) {
+    return res.status(400).json({ erro: 'Informe um CPF válido com 11 dígitos.' });
+  }
+  if (telLimpo.length < 10 || telLimpo.length > 11) {
+    return res.status(400).json({ erro: 'Informe um telefone/WhatsApp válido com DDD.' });
   }
 
   try {
     const hash = bcrypt.hashSync(senha, 10);
     await db.execute({
-      sql: 'INSERT INTO usuarios (nome, email, senha_hash, nivel, status) VALUES (?, ?, ?, ?, ?)',
-      args: [nome.trim(), email.trim().toLowerCase(), hash, 'editor', 'pendente']
+      sql: 'INSERT INTO usuarios (nome, email, cpf, telefone, senha_hash, nivel, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      args: [nome.trim(), email.trim().toLowerCase(), cpf.trim(), telefone.trim(), hash, 'editor', 'pendente']
     });
 
     res.status(201).json({
@@ -198,10 +226,80 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
+// Solicitar código de recuperação de senha
+app.post('/api/esqueci-senha', async (req, res) => {
+  const { email } = req.body;
+  if (!email) return res.status(400).json({ erro: 'Informe o e-mail cadastrado.' });
+
+  try {
+    const result = await db.execute({
+      sql: 'SELECT id, nome FROM usuarios WHERE email = ?',
+      args: [email.trim().toLowerCase()]
+    });
+
+    const user = result.rows[0];
+    if (!user) {
+      return res.status(404).json({ erro: 'Nenhuma conta encontrada com este e-mail.' });
+    }
+
+    const codigo = crypto.randomInt(100000, 999999).toString();
+    const expira = Date.now() + 15 * 60 * 1000; // Válido por 15 minutos
+
+    await db.execute({
+      sql: 'UPDATE usuarios SET codigo_recuperacao = ?, expira_recuperacao = ? WHERE id = ?',
+      args: [codigo, expira, Number(user.id)]
+    });
+
+    res.json({
+      mensagem: 'Código de recuperação gerado com sucesso (válido por 15 minutos).',
+      codigo_temporario: codigo
+    });
+  } catch (err) {
+    res.status(500).json({ erro: 'Erro ao gerar código de recuperação.' });
+  }
+});
+
+// Redefinir senha com o código
+app.post('/api/redefinir-senha', async (req, res) => {
+  const { email, codigo, novaSenha } = req.body;
+  if (!email || !codigo || !novaSenha) {
+    return res.status(400).json({ erro: 'Preencha e-mail, código de verificação e nova senha.' });
+  }
+  if (novaSenha.length < 6) {
+    return res.status(400).json({ erro: 'A nova senha deve ter no mínimo 6 caracteres.' });
+  }
+
+  try {
+    const result = await db.execute({
+      sql: 'SELECT id, codigo_recuperacao, expira_recuperacao FROM usuarios WHERE email = ?',
+      args: [email.trim().toLowerCase()]
+    });
+
+    const user = result.rows[0];
+    if (!user || !user.codigo_recuperacao || user.codigo_recuperacao !== codigo.trim()) {
+      return res.status(400).json({ erro: 'Código de recuperação inválido.' });
+    }
+
+    if (Date.now() > Number(user.expira_recuperacao)) {
+      return res.status(400).json({ erro: 'Este código expirou. Solicite um novo.' });
+    }
+
+    const novoHash = bcrypt.hashSync(novaSenha, 10);
+    await db.execute({
+      sql: 'UPDATE usuarios SET senha_hash = ?, codigo_recuperacao = NULL, expira_recuperacao = NULL WHERE id = ?',
+      args: [novoHash, Number(user.id)]
+    });
+
+    res.json({ mensagem: 'Senha redefinida com sucesso! Você já pode entrar com a nova senha.' });
+  } catch (err) {
+    res.status(500).json({ erro: 'Erro ao redefinir senha.' });
+  }
+});
+
 app.get('/api/usuarios', autenticarAdmin, async (req, res) => {
   try {
     const result = await db.execute(
-      'SELECT id, nome, email, nivel, status, criado_em FROM usuarios ORDER BY status DESC, criado_em DESC'
+      'SELECT id, nome, email, cpf, telefone, nivel, status, criado_em FROM usuarios ORDER BY status DESC, criado_em DESC'
     );
     res.json(result.rows.map(r => ({ ...r, id: Number(r.id) })));
   } catch (err) {
