@@ -111,26 +111,6 @@ async function enviarEmailBrevo({ paraEmail, paraNome, codigo }) {
     return { enviado: false, motivo: 'Variáveis da Brevo não configuradas.' };
   }
 
-  // Personalize aqui as cores, textos e aparência do e-mail
-  const estilo = {
-    fundoPagina: '#eef3f8',
-    fundoCartao: '#ffffff',
-    bordaCartao: '#d9e2ec',
-    corCabecalho: '#0b2545',
-    corDestaque: '#f97316',
-    corSubtituloDestaque: '#fb923c',
-    corTextoPrincipal: '#1e293b',
-    corTextoSecundario: '#475569',
-    fundoCaixaCodigo: '#f8fafc',
-    corCodigo: '#0b2545',
-    tituloTopo: 'INFORMAÇÃO E SAÚDE DIGITAL',
-    nomeProjeto: 'PET-Saúde Digital',
-    subtituloHeader: 'Recuperação de Acesso ao Painel',
-    assuntoEmail: 'Recuperação de Senha — PET-Saúde Digital',
-    rodapeTexto: 'Equipe PET-Saúde: Informação e Saúde Digital'
-  };
-
-  const codigoFormatado = codigo.split('').join(' ');
   const nomeSeguro = (paraNome || 'membro')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
@@ -141,53 +121,55 @@ async function enviarEmailBrevo({ paraEmail, paraNome, codigo }) {
     <head>
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="color-scheme" content="light only">
+      <meta name="supported-color-schemes" content="light">
     </head>
-    <body style="margin: 0; padding: 24px 12px; background-color: ${estilo.fundoPagina}; font-family: 'Segoe UI', Roboto, Arial, sans-serif; color: ${estilo.corTextoPrincipal};">
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <body style="margin: 0; padding: 20px 10px; background-color: #f1f5f9; font-family: 'Segoe UI', Roboto, Arial, sans-serif; color: #0f172a; color-scheme: light only;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #f1f5f9;">
         <tr>
           <td align="center">
-            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 520px; background-color: ${estilo.fundoCartao}; border: 1px solid ${estilo.bordaCartao}; border-radius: 10px; overflow: hidden; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 480px; background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; overflow: hidden;">
               <tr>
-                <td style="background-color: ${estilo.corCabecalho}; padding: 26px 24px; text-align: center; border-bottom: 4px solid ${estilo.corDestaque};">
-                  <div style="font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: ${estilo.corSubtituloDestaque}; margin-bottom: 6px;">
-                    ${estilo.tituloTopo}
+                <td style="background-color: #0f294a; padding: 22px 20px; text-align: center; border-bottom: 4px solid #ea580c;">
+                  <div style="font-size: 11px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: #fdba74; margin-bottom: 4px;">
+                    INFORMAÇÃO E SAÚDE DIGITAL
                   </div>
-                  <div style="font-size: 24px; font-weight: 800; color: #ffffff; letter-spacing: 0.4px;">
-                    ${estilo.nomeProjeto}
+                  <div style="font-size: 22px; font-weight: 800; color: #ffffff; line-height: 1.25;">
+                    PET-Saúde Digital
                   </div>
-                  <div style="font-size: 13px; color: #cbd5e1; margin-top: 6px;">
-                    ${estilo.subtituloHeader}
+                  <div style="font-size: 12.5px; color: #e2e8f0; margin-top: 4px;">
+                    Recuperação de Senha
                   </div>
                 </td>
               </tr>
               <tr>
-                <td style="padding: 28px 28px 24px 28px; font-size: 15px; line-height: 1.6; color: ${estilo.corTextoSecundario};">
-                  <p style="margin: 0 0 14px 0; color: ${estilo.corTextoPrincipal};">
+                <td style="padding: 24px 22px; background-color: #ffffff; color: #334155; font-size: 14.5px; line-height: 1.55;">
+                  <p style="margin: 0 0 12px 0; color: #0f172a;">
                     Olá, <strong>${nomeSeguro}</strong>,
                   </p>
-                  <p style="margin: 0 0 22px 0;">
-                    Recebemos uma solicitação para redefinir a senha da sua conta na plataforma. Utilize o código de verificação abaixo para concluir:
+                  <p style="margin: 0 0 18px 0; color: #334155;">
+                    Recebemos uma solicitação para redefinir a senha da sua conta. Digite o código abaixo na tela de recuperação:
                   </p>
-                  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 0 0 22px 0;">
+                  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 0 0 18px 0;">
                     <tr>
-                      <td align="center" style="background-color: ${estilo.fundoCaixaCodigo}; border: 1px solid #e2e8f0; border-left: 4px solid ${estilo.corDestaque}; border-radius: 6px; padding: 18px 16px;">
-                        <span style="font-size: 28px; font-weight: 800; letter-spacing: 6px; color: ${estilo.corCodigo}; font-family: 'Courier New', Courier, monospace;">
-                          ${codigoFormatado}
+                      <td align="center" style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #ea580c; border-radius: 8px; padding: 14px 10px;">
+                        <span style="display: inline-block; white-space: nowrap; font-size: 24px; font-weight: 800; letter-spacing: 3px; color: #0f294a; font-family: 'Segoe UI', Roboto, Arial, sans-serif;">
+                          ${codigo}
                         </span>
                       </td>
                     </tr>
                   </table>
-                  <p style="margin: 0 0 10px 0; font-size: 13.5px; color: ${estilo.corTextoSecundario};">
+                  <p style="margin: 0 0 8px 0; font-size: 13px; color: #475569;">
                     Este código expira em <strong>15 minutos</strong>.
                   </p>
-                  <p style="margin: 0; font-size: 12.5px; color: #64748b;">
-                    Se você não solicitou esta alteração, pode ignorar este e-mail com segurança.
+                  <p style="margin: 0; font-size: 12px; color: #64748b;">
+                    Se você não solicitou esta alteração, ignore esta mensagem.
                   </p>
                 </td>
               </tr>
               <tr>
-                <td style="background-color: ${estilo.fundoCaixaCodigo}; padding: 14px 24px; text-align: center; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b;">
-                  ${estilo.rodapeTexto}
+                <td style="background-color: #f8fafc; padding: 12px 18px; text-align: center; border-top: 1px solid #e2e8f0; font-size: 11.5px; color: #64748b;">
+                  Equipe PET-Saúde: Informação e Saúde Digital
                 </td>
               </tr>
             </table>
@@ -207,11 +189,11 @@ async function enviarEmailBrevo({ paraEmail, paraNome, codigo }) {
     },
     body: JSON.stringify({
       sender: {
-        name: (process.env.BREVO_SENDER_NAME || 'PET-Saúde Digital').trim(),
+        name: (process.env.BREVO_SENDER_NAME || 'pet_saudedigital-gt4').trim(),
         email: process.env.BREVO_SENDER_EMAIL.trim()
       },
       to: [{ email: paraEmail, name: paraNome || paraEmail }],
-      subject: estilo.assuntoEmail,
+      subject: 'Recuperação de Senha — PET-Saúde Digital',
       htmlContent: htmlEmail
     })
   });
